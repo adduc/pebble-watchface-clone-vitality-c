@@ -67,8 +67,8 @@ Configurable options (defaults in parentheses):
   (FFFFFF), date (00AAFF), text (FFFFFF), icons (FFFFFF), progress
   (0055AA), progress background (00AAFF), average marker (FFFFFF).
 - Language for the date's day/month names (English), date format
-  ("DayName, Month Day"), leading-zero hour (off), vibration on Bluetooth
-  disconnect (off).
+  ("DayName, Month Day"), leading-zero hour (off), 12-hour time (off),
+  vibration on Bluetooth disconnect (off).
 - The three health lines, each chosen from Steps / Distance / Calories /
   Sleep / Deep Sleep / Active Time (steps, distance, calories by default).
 - Daily step goal for the progress bar (10000; 0 uses the daily step
@@ -83,9 +83,10 @@ average, and each configured line queries only the metrics it needs, so the
 default configuration still costs 1 redraw + 5 queries per minute (the JS
 build's 6, minus the duplicate steps read).
 
-Known limitation: the native SDK exposes no 12/24-hour clock preference
-(the JS build reads `watch.hour12`), so the C build always shows 24-hour
-time.
+Note: the native SDK exposes no 12/24-hour clock preference, so unlike the
+JS build (which follows `watch.hour12`) the C build offers an explicit
+"12-hour time" toggle. When on, the hour wraps to 1-12 (no AM/PM suffix,
+matching the JS rendering); when off the clock is 24-hour.
 
 ## Measuring CPU effort (emulator)
 

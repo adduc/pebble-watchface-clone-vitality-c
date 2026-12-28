@@ -25,6 +25,7 @@ typedef struct {
     int language;     // 0 EN, 1 ES, 2 DE, 3 NL, 4 FR, 5 IT
     int date_format;  // 0 "DayName, Month Day", 1 "DayName, Day Month"
     bool leading_zero;
+    bool hour12;       // 12-hour clock (wrapped 1-12, as the JS build does)
     bool bt_vibrate;
     int top_info, mid_info, bot_info;  // 0 Steps, 1 Distance, 2 Calories,
                                        // 3 Sleep, 4 Deep Sleep, 5 Active Time
@@ -38,7 +39,7 @@ static void settings_sanitize(void);
 
 // Persistent-storage keys (persist_* is the native watch-side store).
 enum {
-    PKEY_LANGUAGE, PKEY_DATE_FORMAT, PKEY_LEADING_ZERO, PKEY_BT_VIBRATE,
+    PKEY_LANGUAGE, PKEY_DATE_FORMAT, PKEY_LEADING_ZERO, PKEY_HOUR12, PKEY_BT_VIBRATE,
     PKEY_TOP_INFO, PKEY_MID_INFO, PKEY_BOT_INFO, PKEY_STEP_GOAL,
     PKEY_FG, PKEY_BG, PKEY_TIME_COLOR, PKEY_DATE_COLOR, PKEY_TEXT_COLOR,
     PKEY_ICON_COLOR, PKEY_PROG, PKEY_PROG_BG, PKEY_AVG
@@ -79,6 +80,7 @@ static void settings_defaults(void) {
     s_set.language = 0;
     s_set.date_format = 0;
     s_set.leading_zero = false;
+    s_set.hour12 = false;
     s_set.bt_vibrate = false;
     s_set.top_info = 0;
     s_set.mid_info = 1;
@@ -101,6 +103,7 @@ static void settings_load(void) {
     s_set.language = persist_read_int(PKEY_LANGUAGE);
     s_set.date_format = persist_read_int(PKEY_DATE_FORMAT);
     s_set.leading_zero = persist_read_int(PKEY_LEADING_ZERO) != 0;
+    s_set.hour12 = persist_read_int(PKEY_HOUR12) != 0;
     s_set.bt_vibrate = persist_read_int(PKEY_BT_VIBRATE) != 0;
     s_set.top_info = persist_read_int(PKEY_TOP_INFO);
     s_set.mid_info = persist_read_int(PKEY_MID_INFO);
@@ -122,6 +125,7 @@ static void settings_save(void) {
     persist_write_int(PKEY_LANGUAGE, s_set.language);
     persist_write_int(PKEY_DATE_FORMAT, s_set.date_format);
     persist_write_int(PKEY_LEADING_ZERO, s_set.leading_zero ? 1 : 0);
+    persist_write_int(PKEY_HOUR12, s_set.hour12 ? 1 : 0);
     persist_write_int(PKEY_BT_VIBRATE, s_set.bt_vibrate ? 1 : 0);
     persist_write_int(PKEY_TOP_INFO, s_set.top_info);
     persist_write_int(PKEY_MID_INFO, s_set.mid_info);
@@ -370,10 +374,12 @@ static void update_all(void) {
     // shared buffer would make every layer render the last-written string.
     static char b_time[16], b_date[40], b_l1[16], b_l2[16], b_l3[16], b_batt[8];
 
+    int hour = t.tm_hour;
+    if (s_set.hour12) hour = (hour % 12) ? (hour % 12) : 12;
     if (s_set.leading_zero)
-        snprintf(b_time, sizeof b_time, "%02d:%02d", t.tm_hour, t.tm_min);
+        snprintf(b_time, sizeof b_time, "%02d:%02d", hour, t.tm_min);
     else
-        snprintf(b_time, sizeof b_time, "%d:%02d", t.tm_hour, t.tm_min);
+        snprintf(b_time, sizeof b_time, "%d:%02d", hour, t.tm_min);
     text_layer_set_text(s_time, b_time);
 
     int lang = (s_set.language >= 0 && s_set.language < 6) ? s_set.language : 0;
@@ -424,6 +430,7 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
         if (t->key == MESSAGE_KEY_KEY_LANGUAGE) s_set.language = tuple_int(t);
         else if (t->key == MESSAGE_KEY_KEY_DATE_FORMAT) s_set.date_format = tuple_int(t);
         else if (t->key == MESSAGE_KEY_KEY_LEADING_ZERO) s_set.leading_zero = tuple_int(t) != 0;
+        else if (t->key == MESSAGE_KEY_KEY_HOUR12) s_set.hour12 = tuple_int(t) != 0;
         else if (t->key == MESSAGE_KEY_KEY_BT_VIBRATE) s_set.bt_vibrate = tuple_int(t) != 0;
         else if (t->key == MESSAGE_KEY_KEY_TOP_INFO) s_set.top_info = tuple_int(t);
         else if (t->key == MESSAGE_KEY_KEY_MID_INFO) s_set.mid_info = tuple_int(t);
