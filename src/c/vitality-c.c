@@ -38,11 +38,16 @@ static Settings s_set;
 static void settings_sanitize(void);
 
 // Persistent-storage keys (persist_* is the native watch-side store).
+// IMPORTANT: these values are positional, so persisted data written by an
+// older build is keyed by the position it had then. Always append new keys
+// at the end; inserting one in the middle shifts every later slot and makes
+// the new build read old values from the wrong keys.
 enum {
-    PKEY_LANGUAGE, PKEY_DATE_FORMAT, PKEY_LEADING_ZERO, PKEY_HOUR12, PKEY_BT_VIBRATE,
+    PKEY_LANGUAGE, PKEY_DATE_FORMAT, PKEY_LEADING_ZERO, PKEY_BT_VIBRATE,
     PKEY_TOP_INFO, PKEY_MID_INFO, PKEY_BOT_INFO, PKEY_STEP_GOAL,
     PKEY_FG, PKEY_BG, PKEY_TIME_COLOR, PKEY_DATE_COLOR, PKEY_TEXT_COLOR,
-    PKEY_ICON_COLOR, PKEY_PROG, PKEY_PROG_BG, PKEY_AVG
+    PKEY_ICON_COLOR, PKEY_PROG, PKEY_PROG_BG, PKEY_AVG,
+    PKEY_HOUR12  // appended last (added after the first persisted release)
 };
 
 // Localised day / month names, same tables as the JS build (from the
@@ -103,7 +108,9 @@ static void settings_load(void) {
     s_set.language = persist_read_int(PKEY_LANGUAGE);
     s_set.date_format = persist_read_int(PKEY_DATE_FORMAT);
     s_set.leading_zero = persist_read_int(PKEY_LEADING_ZERO) != 0;
-    s_set.hour12 = persist_read_int(PKEY_HOUR12) != 0;
+    // Only overwrite the default when the key exists: an older build never
+    // wrote it, and a missing read returns -1 (which would mean "on").
+    if (persist_exists(PKEY_HOUR12)) s_set.hour12 = persist_read_int(PKEY_HOUR12) != 0;
     s_set.bt_vibrate = persist_read_int(PKEY_BT_VIBRATE) != 0;
     s_set.top_info = persist_read_int(PKEY_TOP_INFO);
     s_set.mid_info = persist_read_int(PKEY_MID_INFO);
