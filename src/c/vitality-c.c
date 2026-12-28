@@ -36,7 +36,8 @@ static bool s_bt_connected = true;
 
 static uint32_t c_draws = 0, c_queries = 0;
 
-static const char *DAYS[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+static const char *DAYS[] = {"Sunday", "Monday", "Tuesday", "Wednesday",
+                             "Thursday", "Friday", "Saturday"};
 static const char *MONS[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
@@ -145,7 +146,9 @@ static void update_all(void) {
 
     int feet = (s_dist * 328) / 100;
     if (feet < 5280) snprintf(b_l2, sizeof b_l2, "%d ft", feet);
-    else snprintf(b_l2, sizeof b_l2, "%d mi", feet / 5280);
+    // No %f in the watch C library: build the first decimal by hand.
+    else snprintf(b_l2, sizeof b_l2, "%d.%d mi",
+                  feet / 5280, (feet * 10 / 5280) % 10);
     text_layer_set_text(s_l2, b_l2);
 
     snprintf(b_l3, sizeof b_l3, "%d cal", s_rest + s_act);
