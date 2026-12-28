@@ -1,6 +1,13 @@
 # vitality-c
 
-A Pebble watchapp/watchface written in C using the Pebble SDK.
+A pure-native-C port of the **Vitality** watchface for Emery (Pebble Time
+2), built as the compute counterpart to the Alloy/JS recreation in
+`../vitality-emery`. It carries the same once-per-minute redraw and the
+same rolling-24h health reads (with redraw/query counters) and matches the
+JS build's layout and fonts — Roboto Condensed Bold, Cuyabra Bold and
+VecTerminus are compiled into the app as native `font` resources — so the
+two implementations can be compared on work-per-minute, redraw counters
+and emulator CPU usage.
 
 ## Building & running
 
@@ -39,6 +46,39 @@ wscript          Build rules — usually no need to edit
 
 By default this project is configured as a watchapp. To make it a watchface,
 set `pebble.watchapp.watchface` to `true` in `package.json`.
+
+## Measuring CPU effort (emulator)
+
+The watchface runs inside the `qemu-pebble` emulator process, so its CPU
+effort can be sampled from the host: read `utime`+`stime` (the 14th and
+15th fields of `/proc/<pid>/stat`, in 100 Hz ticks) for
+`pgrep -x qemu-pebble` before and after a fixed window and divide by 100.
+
+```sh
+pid=$(pgrep -x qemu-pebble)
+# read ticks, sleep 180, read again: CPU-seconds = delta / 100
+```
+
+Two 180-second windows per build, run in opposite order to cancel drift:
+
+| Build        | Round 1 | Round 2 | Avg / 180 s  |
+|--------------|---------|---------|--------------|
+| JS (Alloy)   | 12.35 s | 12.34 s | 12.35 CPU-s  |
+| C (native)   | 10.16 s | 10.19 s | 10.18 CPU-s  |
+
+About 10 s is shared QEMU overhead (idle loop, framebuffer, emulated
+firmware) and cancels out. The ~2.2 CPU-s delta per 3 minutes (~21%,
+≈0.7 s of extra emulated CPU per minute-redraw) is the app-compute
+difference: Moddable XS interpreting the JS health reads, formatting and
+draw calls, versus the same work done by natively emulated ARM code.
+
+This complements the deterministic counters (JS: 1 redraw + 6 health
+queries per minute; C: 1 redraw + 5 queries): the work per minute is the
+same, but the JS build pays a VM-interpreter premium for doing it. Caveat:
+this is host CPU *emulating* the watch, not watch battery current. On real
+hardware the Moddable runtime runs on-watch (it is bundled in the JS
+.pbw), so the relative delta carries over — but e-paper refresh and the
+BLE radio still dominate, so the battery impact stays small.
 
 ## Documentation
 
