@@ -4,12 +4,11 @@
 // Pure-C port of the Vitality watchface. It mirrors the Alloy build's data
 // flow (a once-per-minute redraw plus the same health reads) and carries the
 // same counters (draws / queries) so the two implementations can be compared
-// for battery-effort baselining. The layout matches the JS/Emery build:
-// black header with time + light-blue date, three centred health lines,
-// Bluetooth rune and circular battery gauge on the right, step-goal bar.
-// Fonts are the closest built-ins (the C toolchain has no TTF->BMF pipeline,
-// so the bundled Roboto Condensed / Cuyabra / VecTerminus faces are not
-// available here).
+// for battery-effort baselining. The layout and fonts match the JS/Emery
+// build: black header with Roboto Condensed Bold time and Cuyabra Bold
+// light-blue date, three centred Cuyabra health lines, Bluetooth rune and
+// circular VecTerminus battery gauge on the right, step-goal bar. The fonts
+// are compiled into the app as native 'font' resources.
 
 #define HEADER_H   105   // black header block
 #define STEP_GOAL  10000
@@ -189,20 +188,27 @@ static void init(void) {
     layer_set_update_proc(s_chrome, chrome_update);
     layer_add_child(root, s_chrome);
 
-    // Roboto Bold ties the time to the JS build's Roboto Condensed family;
-    // Gothic Bold is the closest built-in stand-in for Cuyabra.
-    s_time = make_text(GRect(0, 12, 200, 52),
-                       fonts_get_system_font(FONT_KEY_ROBOTO_BOLD_SUBSET_49), C_TIME);
-    s_date = make_text(GRect(0, 74, 200, 30),
-                       fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD), C_DATE);
-    s_l1 = make_text(GRect(0, 116, 200, 28),
-                     fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), C_TEXT);
-    s_l2 = make_text(GRect(0, 146, 200, 28),
-                     fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), C_TEXT);
-    s_l3 = make_text(GRect(0, 176, 200, 28),
-                     fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), C_TEXT);
+    // Same faces as the JS build, compiled into the app as font resources:
+    // Roboto Condensed Bold for the time, Cuyabra Bold for date/health,
+    // VecTerminus Medium for the battery number.
+    s_time = make_text(GRect(0, -6, 200, 80),
+                       fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_ROBOTO_76)),
+                       C_TIME);
+    s_date = make_text(GRect(0, 73, 200, 28),
+                       fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_24)),
+                       C_DATE);
+    s_l1 = make_text(GRect(0, 116, 200, 26),
+                     fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_21)),
+                     C_TEXT);
+    s_l2 = make_text(GRect(0, 146, 200, 26),
+                     fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_21)),
+                     C_TEXT);
+    s_l3 = make_text(GRect(0, 176, 200, 26),
+                     fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_21)),
+                     C_TEXT);
     s_batt = make_text(GRect(160, 168, 32, 16),
-                       fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD), C_ICON);
+                       fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_VEC_14)),
+                       C_ICON);
 
     layer_add_child(root, text_layer_get_layer(s_time));
     layer_add_child(root, text_layer_get_layer(s_date));

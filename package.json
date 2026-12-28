@@ -21,7 +21,36 @@
       "dummy"
     ],
     "resources": {
-      "media": []
+      "media": [
+        {
+          "type": "font",
+          "name": "FONT_ROBOTO_76",
+          "file": "fonts/RobotoCondensed-Bold.ttf",
+          "pixelHeight": 76,
+          "characterRegex": "[0-9:]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_CUYBRA_24",
+          "file": "fonts/Cuyabra-Bold.ttf",
+          "pixelHeight": 24,
+          "characterRegex": "[A-Za-z0-9 ,.]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_CUYBRA_21",
+          "file": "fonts/Cuyabra-Bold.ttf",
+          "pixelHeight": 21,
+          "characterRegex": "[A-Za-z0-9 ,.]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_VEC_14",
+          "file": "fonts/VecTerminus14-Medium.otf",
+          "pixelHeight": 14,
+          "characterRegex": "[0-9]"
+        }
+      ]
     }
   }
 }
