@@ -73,6 +73,10 @@ Configurable options (defaults in parentheses):
   Sleep / Deep Sleep / Active Time (steps, distance, calories by default).
 - Daily step goal for the progress bar (10000; 0 uses the daily step
   average as the target).
+- A "Reset all settings to defaults on save" toggle: when on, the
+  phone-side page replaces every value with its default before sending
+  (the toggle key is stripped from the message, so it reads as off the
+  next time the page opens).
 
 Health reads are a union per redraw: the bar always queries steps and the
 average, and each configured line queries only the metrics it needs, so the

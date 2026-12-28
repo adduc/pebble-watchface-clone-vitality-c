@@ -2,7 +2,9 @@
   "name": "vitality-c",
   "author": "jlong",
   "version": "1.0.0",
-  "keywords": ["pebble-app"],
+  "keywords": [
+    "pebble-app"
+  ],
   "private": true,
   "dependencies": {
     "@rebble/clay": "^1.1.0"
@@ -39,7 +41,8 @@
       "KEY_ICON_COLOR",
       "KEY_PROGRESS_COLOR",
       "KEY_PROGRESS_BG_COLOR",
-      "KEY_AVERAGE_COLOR"
+      "KEY_AVERAGE_COLOR",
+      "KEY_RESET"
     ],
     "resources": {
       "media": [
