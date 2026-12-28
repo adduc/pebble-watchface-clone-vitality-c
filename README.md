@@ -47,6 +47,42 @@ wscript          Build rules — usually no need to edit
 By default this project is configured as a watchapp. To make it a watchface,
 set `pebble.watchapp.watchface` to `true` in `package.json`.
 
+## Settings
+
+The C build carries the same settings surface as the JS build, using the
+native watchface pattern the original Vitality shipped: the phone side runs
+a bundled PebbleKit JS app (`src/pkjs`, the same Clay schema as
+`../vitality-emery`), which the Pebble phone app shows when the user opens
+the watchface's settings (the `configurable` capability). Saved values are
+sent to the watch as an AppMessage; `src/c/vitality-c.c` receives them via
+`app_message_register_inbox_received` and keeps them in persistent storage
+with the `persist_*` API — the native counterpart of the JS build's
+`localStorage`. The phone-side bundle (`pebble-js-app.js`) is compiled into
+the .pbw by the same build, so installing the watchface installs its
+settings page.
+
+Configurable options (defaults in parentheses):
+
+- Nine 0xRRGGBB colors: foreground (000000), background (0055AA), time
+  (FFFFFF), date (00AAFF), text (FFFFFF), icons (FFFFFF), progress
+  (0055AA), progress background (00AAFF), average marker (FFFFFF).
+- Language for the date's day/month names (English), date format
+  ("DayName, Month Day"), leading-zero hour (off), vibration on Bluetooth
+  disconnect (off).
+- The three health lines, each chosen from Steps / Distance / Calories /
+  Sleep / Deep Sleep / Active Time (steps, distance, calories by default).
+- Daily step goal for the progress bar (10000; 0 uses the daily step
+  average as the target).
+
+Health reads are a union per redraw: the bar always queries steps and the
+average, and each configured line queries only the metrics it needs, so the
+default configuration still costs 1 redraw + 5 queries per minute (the JS
+build's 6, minus the duplicate steps read).
+
+Known limitation: the native SDK exposes no 12/24-hour clock preference
+(the JS build reads `watch.hour12`), so the C build always shows 24-hour
+time.
+
 ## Measuring CPU effort (emulator)
 
 The watchface runs inside the `qemu-pebble` emulator process, so its CPU

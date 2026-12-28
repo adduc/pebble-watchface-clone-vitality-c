@@ -2,3 +2,5 @@
 build/
 # Waf lock file
 .lock-waf*
+# npm dependencies (Clay config UI)
+node_modules/

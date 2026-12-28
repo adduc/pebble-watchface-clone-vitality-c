@@ -4,7 +4,9 @@
   "version": "1.0.0",
   "keywords": ["pebble-app"],
   "private": true,
-  "dependencies": {},
+  "dependencies": {
+    "@rebble/clay": "^1.1.0"
+  },
   "pebble": {
     "displayName": "Vitality-C",
     "uuid": "e0f5dabe-bd1c-43fa-a699-c9b03a6dc4d7",
@@ -16,9 +18,28 @@
     "watchapp": {
       "watchface": true
     },
-    "capabilities": ["health"],
+    "capabilities": [
+      "health",
+      "configurable"
+    ],
     "messageKeys": [
-      "dummy"
+      "KEY_LANGUAGE",
+      "KEY_DATE_FORMAT",
+      "KEY_LEADING_ZERO",
+      "KEY_BT_VIBRATE",
+      "KEY_TOP_INFO",
+      "KEY_MID_INFO",
+      "KEY_BOT_INFO",
+      "KEY_STEP_GOAL",
+      "KEY_FG_COLOR",
+      "KEY_BG_COLOR",
+      "KEY_TIME_COLOR",
+      "KEY_DATE_COLOR",
+      "KEY_TEXT_COLOR",
+      "KEY_ICON_COLOR",
+      "KEY_PROGRESS_COLOR",
+      "KEY_PROGRESS_BG_COLOR",
+      "KEY_AVERAGE_COLOR"
     ],
     "resources": {
       "media": [

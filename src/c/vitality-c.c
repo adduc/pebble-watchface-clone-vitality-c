@@ -5,41 +5,170 @@
 // flow (a once-per-minute redraw plus the same health reads) and carries the
 // same counters (draws / queries) so the two implementations can be compared
 // for battery-effort baselining. The layout and fonts match the JS/Emery
-// build: black header with Roboto Condensed Bold time and Cuyabra Bold
-// light-blue date, three centred Cuyabra health lines, Bluetooth rune and
-// circular VecTerminus battery gauge on the right, step-goal bar. The fonts
-// are compiled into the app as native 'font' resources.
+// build: black header with Roboto Condensed Bold time and Cuyabra Bold date,
+// three centred Cuyabra health lines, Bluetooth rune and circular
+// VecTerminus battery gauge on the right, step-goal bar. The fonts are
+// compiled into the app as native 'font' resources.
+//
+// Settings work the same way as in the JS build: the phone side runs the
+// bundled Clay config page (src/pkjs) and sends the saved values as an
+// AppMessage; the watch receives them through app_message and keeps them in
+// persistent storage (the native counterpart of the JS build's localStorage).
+// Known limitation: the native SDK exposes no 12/24-hour clock preference,
+// so the time is always shown in 24-hour form here.
 
 #define HEADER_H   105   // black header block
-#define STEP_GOAL  10000
 
-// Default palette, same as the JS build's Clay defaults.
-#define C_BODY     GColorFromHEX(0x0055AA)
-#define C_HEAD     GColorBlack
-#define C_TIME     GColorWhite
-#define C_DATE     GColorFromHEX(0x00AAFF)
-#define C_TEXT     GColorWhite
-#define C_ICON     GColorWhite
-#define C_PROG     GColorFromHEX(0x0055AA)
-#define C_PROGBG   GColorFromHEX(0x00AAFF)
-#define C_AVG      GColorWhite
-// 50% blend of icon and body, as the JS track tint.
-#define C_TRACK    GColorFromRGB(127, 170, 212)
+// --- Settings ---------------------------------------------------------------
+
+typedef struct {
+    int language;     // 0 EN, 1 ES, 2 DE, 3 NL, 4 FR, 5 IT
+    int date_format;  // 0 "DayName, Month Day", 1 "DayName, Day Month"
+    bool leading_zero;
+    bool bt_vibrate;
+    int top_info, mid_info, bot_info;  // 0 Steps, 1 Distance, 2 Calories,
+                                       // 3 Sleep, 4 Deep Sleep, 5 Active Time
+    int step_goal;    // 0 = use the daily step average as the target
+    uint32_t fg, bg, time_color, date_color, text_color, icon_color,
+             prog, prog_bg, avg;       // 0xRRGGBB
+} Settings;
+
+static Settings s_set;
+
+// Persistent-storage keys (persist_* is the native watch-side store).
+enum {
+    PKEY_LANGUAGE, PKEY_DATE_FORMAT, PKEY_LEADING_ZERO, PKEY_BT_VIBRATE,
+    PKEY_TOP_INFO, PKEY_MID_INFO, PKEY_BOT_INFO, PKEY_STEP_GOAL,
+    PKEY_FG, PKEY_BG, PKEY_TIME_COLOR, PKEY_DATE_COLOR, PKEY_TEXT_COLOR,
+    PKEY_ICON_COLOR, PKEY_PROG, PKEY_PROG_BG, PKEY_AVG
+};
+
+// Localised day / month names, same tables as the JS build (from the
+// original Vitality).
+static const char *LANG_DAYS[6][7] = {
+    {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
+     "Saturday"},
+    {"Domingo", "Lunes", "Martes", "Miercoles", "Jueves", "Viernes",
+     "Sabado"},
+    {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag",
+     "Samstag"},
+    {"Zondag", "Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag",
+     "Zaterdag"},
+    {"Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi",
+     "Samedi"},
+    {"Domenica", "Lunedi", "Martedi", "Mercoledi", "Giovedi", "Venerdi",
+     "Sabato"}
+};
+static const char *LANG_MONS[6][12] = {
+    {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
+     "Nov", "Dec"},
+    {"Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct",
+     "Nov", "Dic"},
+    {"Jan", "Feb", "Mar", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt",
+     "Nov", "Dez"},
+    {"Jan", "Feb", "Maa", "Apr", "Mei", "Jun", "Jul", "Aug", "Sep", "Okt",
+     "Nov", "Dec"},
+    {"Jan", "Fev", "Mar", "Avr", "Mai", "Juin", "Juil", "Aou", "Sep", "Oct",
+     "Nov", "Dec"},
+    {"Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott",
+     "Nov", "Dic"}
+};
+
+static void settings_defaults(void) {
+    s_set.language = 0;
+    s_set.date_format = 0;
+    s_set.leading_zero = false;
+    s_set.bt_vibrate = false;
+    s_set.top_info = 0;
+    s_set.mid_info = 1;
+    s_set.bot_info = 2;
+    s_set.step_goal = 10000;
+    s_set.fg = 0x000000;
+    s_set.bg = 0x0055AA;
+    s_set.time_color = 0xFFFFFF;
+    s_set.date_color = 0x00AAFF;
+    s_set.text_color = 0xFFFFFF;
+    s_set.icon_color = 0xFFFFFF;
+    s_set.prog = 0x0055AA;
+    s_set.prog_bg = 0x00AAFF;
+    s_set.avg = 0xFFFFFF;
+}
+
+static void settings_load(void) {
+    settings_defaults();
+    if (!persist_exists(PKEY_LANGUAGE)) return;
+    s_set.language = persist_read_int(PKEY_LANGUAGE);
+    s_set.date_format = persist_read_int(PKEY_DATE_FORMAT);
+    s_set.leading_zero = persist_read_int(PKEY_LEADING_ZERO) != 0;
+    s_set.bt_vibrate = persist_read_int(PKEY_BT_VIBRATE) != 0;
+    s_set.top_info = persist_read_int(PKEY_TOP_INFO);
+    s_set.mid_info = persist_read_int(PKEY_MID_INFO);
+    s_set.bot_info = persist_read_int(PKEY_BOT_INFO);
+    s_set.step_goal = persist_read_int(PKEY_STEP_GOAL);
+    s_set.fg = persist_read_int(PKEY_FG);
+    s_set.bg = persist_read_int(PKEY_BG);
+    s_set.time_color = persist_read_int(PKEY_TIME_COLOR);
+    s_set.date_color = persist_read_int(PKEY_DATE_COLOR);
+    s_set.text_color = persist_read_int(PKEY_TEXT_COLOR);
+    s_set.icon_color = persist_read_int(PKEY_ICON_COLOR);
+    s_set.prog = persist_read_int(PKEY_PROG);
+    s_set.prog_bg = persist_read_int(PKEY_PROG_BG);
+    s_set.avg = persist_read_int(PKEY_AVG);
+}
+
+static void settings_save(void) {
+    persist_write_int(PKEY_LANGUAGE, s_set.language);
+    persist_write_int(PKEY_DATE_FORMAT, s_set.date_format);
+    persist_write_int(PKEY_LEADING_ZERO, s_set.leading_zero ? 1 : 0);
+    persist_write_int(PKEY_BT_VIBRATE, s_set.bt_vibrate ? 1 : 0);
+    persist_write_int(PKEY_TOP_INFO, s_set.top_info);
+    persist_write_int(PKEY_MID_INFO, s_set.mid_info);
+    persist_write_int(PKEY_BOT_INFO, s_set.bot_info);
+    persist_write_int(PKEY_STEP_GOAL, s_set.step_goal);
+    persist_write_int(PKEY_FG, s_set.fg);
+    persist_write_int(PKEY_BG, s_set.bg);
+    persist_write_int(PKEY_TIME_COLOR, s_set.time_color);
+    persist_write_int(PKEY_DATE_COLOR, s_set.date_color);
+    persist_write_int(PKEY_TEXT_COLOR, s_set.text_color);
+    persist_write_int(PKEY_ICON_COLOR, s_set.icon_color);
+    persist_write_int(PKEY_PROG, s_set.prog);
+    persist_write_int(PKEY_PROG_BG, s_set.prog_bg);
+    persist_write_int(PKEY_AVG, s_set.avg);
+}
+
+// --- Widgets ----------------------------------------------------------------
 
 static Window *s_window;
 static TextLayer *s_time, *s_date, *s_l1, *s_l2, *s_l3, *s_batt;
 static Layer *s_chrome, *s_bar;
 
 static int s_steps = 0, s_avg = 0, s_dist = 0, s_rest = 0, s_act = 0;
+static int s_sleep = 0, s_sleep_r = 0, s_active = 0;
 static int s_battery = 100;
 static bool s_bt_connected = true;
 
 static uint32_t c_draws = 0, c_queries = 0;
 
-static const char *DAYS[] = {"Sunday", "Monday", "Tuesday", "Wednesday",
-                             "Thursday", "Friday", "Saturday"};
-static const char *MONS[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                             "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+static GColor col(uint32_t rgb) { return GColorFromHEX(rgb); }
+
+// 50% blend of icon and body, as the JS gauge track tint.
+static GColor track_color(void) {
+    uint32_t i = s_set.icon_color, b = s_set.bg;
+    return GColorFromRGB((((i >> 16) & 0xff) + ((b >> 16) & 0xff)) >> 1,
+                         (((i >> 8) & 0xff) + ((b >> 8) & 0xff)) >> 1,
+                         (((i & 0xff) + (b & 0xff)) >> 1));
+}
+
+// Push the palette onto the text layers and window background.
+static void apply_settings(void) {
+    text_layer_set_text_color(s_time, col(s_set.time_color));
+    text_layer_set_text_color(s_date, col(s_set.date_color));
+    text_layer_set_text_color(s_l1, col(s_set.text_color));
+    text_layer_set_text_color(s_l2, col(s_set.text_color));
+    text_layer_set_text_color(s_l3, col(s_set.text_color));
+    text_layer_set_text_color(s_batt, col(s_set.icon_color));
+    window_set_background_color(s_window, col(s_set.bg));
+}
 
 // Two-pixel-wide stroke: graphics_draw_line is 1px, so draw each segment
 // twice with a 1px x-offset (matches the JS t=2 rune strokes).
@@ -52,7 +181,7 @@ static void line2(GContext *ctx, int x0, int y0, int x1, int y1) {
 // left arms, all on 45-degree segments (crisp on e-paper), same geometry as
 // the accepted JS icon. Disconnected: two crossing diagonals.
 static void draw_bt(GContext *ctx, int cx, int cy) {
-    graphics_context_set_stroke_color(ctx, C_ICON);
+    graphics_context_set_stroke_color(ctx, col(s_set.icon_color));
     if (s_bt_connected) {
         line2(ctx, cx, cy - 12, cx, cy + 12);          // stem
         line2(ctx, cx, cy - 12, cx + 6, cy - 6);       // upper flag out
@@ -70,13 +199,13 @@ static void draw_bt(GContext *ctx, int cx, int cy) {
 // Circular battery gauge: faint full-circle track, icon-coloured arc for the
 // percentage (ring sector via fill_radial), percentage number on top.
 static void draw_batt(GContext *ctx, int cx, int cy) {
-    graphics_context_set_fill_color(ctx, C_TRACK);
+    graphics_context_set_fill_color(ctx, track_color());
     graphics_fill_circle(ctx, GPoint(cx, cy), 13);
-    graphics_context_set_fill_color(ctx, C_BODY);
+    graphics_context_set_fill_color(ctx, col(s_set.bg));
     graphics_fill_circle(ctx, GPoint(cx, cy), 11);
     int sweep = (360 * s_battery + 50) / 100;
     if (sweep > 0) {
-        graphics_context_set_fill_color(ctx, C_ICON);
+        graphics_context_set_fill_color(ctx, col(s_set.icon_color));
         graphics_fill_radial(ctx, GRect(cx - 13, cy - 13, 26, 26),
                              GOvalScaleModeFitCircle, 2,
                              DEG_TO_TRIGANGLE(0), DEG_TO_TRIGANGLE(sweep));
@@ -84,10 +213,10 @@ static void draw_batt(GContext *ctx, int cx, int cy) {
 }
 
 static void chrome_update(Layer *layer, GContext *ctx) {
-    // Body first, then the black header block on top of it.
-    graphics_context_set_fill_color(ctx, C_BODY);
+    // Body first, then the header block on top of it.
+    graphics_context_set_fill_color(ctx, col(s_set.bg));
     graphics_fill_rect(ctx, layer_get_bounds(layer), 0, GCornerNone);
-    graphics_context_set_fill_color(ctx, C_HEAD);
+    graphics_context_set_fill_color(ctx, col(s_set.fg));
     graphics_fill_rect(ctx, GRect(0, 0, 200, HEADER_H), 0, GCornerNone);
     draw_bt(ctx, 176, 135);
     draw_batt(ctx, 176, 176);
@@ -95,35 +224,106 @@ static void chrome_update(Layer *layer, GContext *ctx) {
 
 static void bar_update(Layer *layer, GContext *ctx) {
     GRect b = layer_get_bounds(layer);
-    graphics_context_set_fill_color(ctx, C_PROGBG);
+    graphics_context_set_fill_color(ctx, col(s_set.prog_bg));
     graphics_fill_rect(ctx, b, 0, GCornerNone);
-    int fill = (s_steps * b.size.w) / STEP_GOAL;
+    int target = s_set.step_goal > 0 ? s_set.step_goal
+                 : (s_avg > 0 ? s_avg : 10000);
+    int fill = (s_steps * b.size.w) / target;
     if (fill > b.size.w) fill = b.size.w;
     if (fill > 0) {
-        graphics_context_set_fill_color(ctx, C_PROG);
+        graphics_context_set_fill_color(ctx, col(s_set.prog));
         graphics_fill_rect(ctx, GRect(0, 3, fill, b.size.h - 6), 0, GCornerNone);
     }
-    int mark = (s_avg * b.size.w) / STEP_GOAL;
+    int mark = (s_avg * b.size.w) / target;
     if (mark > b.size.w) mark = b.size.w;
-    graphics_context_set_fill_color(ctx, C_AVG);
+    graphics_context_set_fill_color(ctx, col(s_set.avg));
     graphics_fill_rect(ctx, GRect(mark - 2, 0, 4, b.size.h), 0, GCornerNone);
 }
+
+// --- Health -----------------------------------------------------------------
+// Rolling 24h sums, read once per draw for the union of metrics the
+// configured lines and the bar need (the JS build re-reads per line; this
+// keeps the same information with fewer queries).
 
 static void read_health(void) {
     time_t now = time(NULL);
     time_t start = now - 24 * 3600;
+    bool want_dist = s_set.top_info == 1 || s_set.mid_info == 1 ||
+                     s_set.bot_info == 1;
+    bool want_cal = s_set.top_info == 2 || s_set.mid_info == 2 ||
+                    s_set.bot_info == 2;
+    bool want_sleep = s_set.top_info == 3 || s_set.mid_info == 3 ||
+                      s_set.bot_info == 3;
+    bool want_deep = s_set.top_info == 4 || s_set.mid_info == 4 ||
+                     s_set.bot_info == 4;
+    bool want_active = s_set.top_info == 5 || s_set.mid_info == 5 ||
+                       s_set.bot_info == 5;
+
     c_queries++;
     s_steps = health_service_sum(HealthMetricStepCount, start, now);
     c_queries++;
     s_avg = health_service_sum_averaged(HealthMetricStepCount, start, now,
                                         HealthServiceTimeScopeDaily);
-    c_queries++;
-    s_dist = health_service_sum(HealthMetricWalkedDistanceMeters, start, now);
-    c_queries++;
-    s_rest = health_service_sum(HealthMetricRestingKCalories, start, now);
-    c_queries++;
-    s_act = health_service_sum(HealthMetricActiveKCalories, start, now);
+    if (want_dist) {
+        c_queries++;
+        s_dist = health_service_sum(HealthMetricWalkedDistanceMeters, start, now);
+    }
+    if (want_cal) {
+        c_queries++;
+        s_rest = health_service_sum(HealthMetricRestingKCalories, start, now);
+        c_queries++;
+        s_act = health_service_sum(HealthMetricActiveKCalories, start, now);
+    }
+    if (want_sleep) {
+        c_queries++;
+        s_sleep = health_service_sum(HealthMetricSleepSeconds, start, now);
+    }
+    if (want_deep) {
+        c_queries++;
+        s_sleep_r = health_service_sum(HealthMetricSleepRestfulSeconds, start, now);
+    }
+    if (want_active) {
+        c_queries++;
+        s_active = health_service_sum(HealthMetricActiveSeconds, start, now);
+    }
     s_battery = battery_state_service_peek().charge_percent;
+}
+
+// One configurable health line, formatted as the original did. The watch C
+// library has no %f, so the first decimal is built with integer math.
+static void fmt_line(int kind, char *buf, size_t n) {
+    switch (kind) {
+    case 0:
+        snprintf(buf, n, "%d st", s_steps);
+        break;
+    case 1: {
+        MeasurementSystem sys =
+            health_service_get_measurement_system_for_display(
+                HealthMetricWalkedDistanceMeters);
+        if (sys == MeasurementSystemMetric) {
+            if (s_dist < 1000) snprintf(buf, n, "%d m", s_dist);
+            else snprintf(buf, n, "%d.%d km", s_dist / 1000, (s_dist / 100) % 10);
+        } else {
+            int feet = (s_dist * 328 + 50) / 100;  // metres * 3.28084, rounded
+            if (feet < 5280) snprintf(buf, n, "%d ft", feet);
+            else snprintf(buf, n, "%d.%d mi", feet / 5280, (feet * 10 / 5280) % 10);
+        }
+        break;
+    }
+    case 2:
+        snprintf(buf, n, "%d cal", s_rest + s_act);
+        break;
+    case 3:
+    case 4:
+    case 5: {
+        int sec = kind == 3 ? s_sleep : (kind == 4 ? s_sleep_r : s_active);
+        const char *unit = kind == 3 ? " hs" : (kind == 4 ? " hds" : " hrs");
+        snprintf(buf, n, "%d.%d%s", sec / 3600, (sec / 360) % 10, unit);
+        break;
+    }
+    default:
+        buf[0] = 0;
+    }
 }
 
 static void update_all(void) {
@@ -133,25 +333,28 @@ static void update_all(void) {
     struct tm t = *localtime(&now);
     // One buffer per layer: text_layer_set_text retains the pointer, so a
     // shared buffer would make every layer render the last-written string.
-    static char b_time[16], b_date[32], b_l1[16], b_l2[16], b_l3[16], b_batt[8];
+    static char b_time[16], b_date[40], b_l1[16], b_l2[16], b_l3[16], b_batt[8];
 
-    snprintf(b_time, sizeof b_time, "%d:%02d", t.tm_hour, t.tm_min);
+    if (s_set.leading_zero)
+        snprintf(b_time, sizeof b_time, "%02d:%02d", t.tm_hour, t.tm_min);
+    else
+        snprintf(b_time, sizeof b_time, "%d:%02d", t.tm_hour, t.tm_min);
     text_layer_set_text(s_time, b_time);
 
-    snprintf(b_date, sizeof b_date, "%s, %s %d", DAYS[t.tm_wday], MONS[t.tm_mon], t.tm_mday);
+    int lang = (s_set.language >= 0 && s_set.language < 6) ? s_set.language : 0;
+    if (s_set.date_format == 1)
+        snprintf(b_date, sizeof b_date, "%s, %d %s", LANG_DAYS[lang][t.tm_wday],
+                 t.tm_mday, LANG_MONS[lang][t.tm_mon]);
+    else
+        snprintf(b_date, sizeof b_date, "%s, %s %d", LANG_DAYS[lang][t.tm_wday],
+                 LANG_MONS[lang][t.tm_mon], t.tm_mday);
     text_layer_set_text(s_date, b_date);
 
-    snprintf(b_l1, sizeof b_l1, "%d st", s_steps);
+    fmt_line(s_set.top_info, b_l1, sizeof b_l1);
     text_layer_set_text(s_l1, b_l1);
-
-    int feet = (s_dist * 328) / 100;
-    if (feet < 5280) snprintf(b_l2, sizeof b_l2, "%d ft", feet);
-    // No %f in the watch C library: build the first decimal by hand.
-    else snprintf(b_l2, sizeof b_l2, "%d.%d mi",
-                  feet / 5280, (feet * 10 / 5280) % 10);
+    fmt_line(s_set.mid_info, b_l2, sizeof b_l2);
     text_layer_set_text(s_l2, b_l2);
-
-    snprintf(b_l3, sizeof b_l3, "%d cal", s_rest + s_act);
+    fmt_line(s_set.bot_info, b_l3, sizeof b_l3);
     text_layer_set_text(s_l3, b_l3);
 
     snprintf(b_batt, sizeof b_batt, "%d", s_battery);
@@ -169,9 +372,45 @@ static void minute_handler(struct tm *tick_time, TimeUnits units) {
 }
 
 static void bt_handler(bool connected) {
+    if (!connected && s_bt_connected && s_set.bt_vibrate) {
+        vibes_double_pulse();
+    }
     s_bt_connected = connected;
     layer_mark_dirty(s_chrome);
 }
+
+// --- Clay settings (AppMessage from the phone-side pkjs) ---------------------
+
+static void inbox_received(DictionaryIterator *iter, void *context) {
+    // MESSAGE_KEY_* are extern uint32_t (not compile-time constants), so
+    // the keys are compared with if/else rather than a switch.
+    Tuple *t = dict_read_first(iter);
+    while (t != NULL) {
+        if (t->key == MESSAGE_KEY_KEY_LANGUAGE) s_set.language = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_DATE_FORMAT) s_set.date_format = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_LEADING_ZERO) s_set.leading_zero = t->value->int32 != 0;
+        else if (t->key == MESSAGE_KEY_KEY_BT_VIBRATE) s_set.bt_vibrate = t->value->int32 != 0;
+        else if (t->key == MESSAGE_KEY_KEY_TOP_INFO) s_set.top_info = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_MID_INFO) s_set.mid_info = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_BOT_INFO) s_set.bot_info = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_STEP_GOAL) s_set.step_goal = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_FG_COLOR) s_set.fg = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_BG_COLOR) s_set.bg = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_TIME_COLOR) s_set.time_color = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_DATE_COLOR) s_set.date_color = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_TEXT_COLOR) s_set.text_color = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_ICON_COLOR) s_set.icon_color = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_PROGRESS_COLOR) s_set.prog = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_PROGRESS_BG_COLOR) s_set.prog_bg = t->value->int32;
+        else if (t->key == MESSAGE_KEY_KEY_AVERAGE_COLOR) s_set.avg = t->value->int32;
+        t = dict_read_next(iter);
+    }
+    settings_save();
+    apply_settings();
+    update_all();
+}
+
+// --- Init / deinit -----------------------------------------------------------
 
 static TextLayer *make_text(GRect frame, GFont font, GColor color) {
     TextLayer *l = text_layer_create(frame);
@@ -183,8 +422,10 @@ static TextLayer *make_text(GRect frame, GFont font, GColor color) {
 }
 
 static void init(void) {
+    settings_load();
+
     s_window = window_create();
-    window_set_background_color(s_window, C_BODY);
+    window_set_background_color(s_window, col(s_set.bg));
     Layer *root = window_get_root_layer(s_window);
 
     s_chrome = layer_create(GRect(0, 0, 200, 228));
@@ -196,22 +437,22 @@ static void init(void) {
     // VecTerminus Medium for the battery number.
     s_time = make_text(GRect(0, -6, 200, 80),
                        fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_ROBOTO_76)),
-                       C_TIME);
+                       col(s_set.time_color));
     s_date = make_text(GRect(0, 73, 200, 28),
                        fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_24)),
-                       C_DATE);
+                       col(s_set.date_color));
     s_l1 = make_text(GRect(0, 116, 200, 26),
                      fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_21)),
-                     C_TEXT);
+                     col(s_set.text_color));
     s_l2 = make_text(GRect(0, 146, 200, 26),
                      fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_21)),
-                     C_TEXT);
+                     col(s_set.text_color));
     s_l3 = make_text(GRect(0, 176, 200, 26),
                      fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_21)),
-                     C_TEXT);
+                     col(s_set.text_color));
     s_batt = make_text(GRect(160, 168, 32, 16),
                        fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_VEC_14)),
-                       C_ICON);
+                       col(s_set.icon_color));
 
     layer_add_child(root, text_layer_get_layer(s_time));
     layer_add_child(root, text_layer_get_layer(s_date));
@@ -224,8 +465,15 @@ static void init(void) {
     layer_set_update_proc(s_bar, bar_update);
     layer_add_child(root, s_bar);
 
+    apply_settings();
+
     s_bt_connected = bluetooth_connection_service_peek();
     bluetooth_connection_service_subscribe(bt_handler);
+
+    // Settings arrive from the phone-side Clay page as an AppMessage.
+    app_message_open(app_message_inbox_size_maximum(),
+                     app_message_outbox_size_maximum());
+    app_message_register_inbox_received(inbox_received);
 
     tick_timer_service_subscribe(MINUTE_UNIT, minute_handler);
     update_all();
