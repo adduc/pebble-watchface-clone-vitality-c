@@ -58,28 +58,30 @@ static void update_all(void) {
 
     time_t now = time(NULL);
     struct tm t = *localtime(&now);
-    static char buf[48];
+    // One buffer per layer: text_layer_set_text retains the pointer, so a
+    // shared buffer would make every layer render the last-written string.
+    static char b_time[16], b_date[32], b_l1[16], b_l2[16], b_l3[16], b_batt[16];
 
     int h = t.tm_hour;
-    snprintf(buf, sizeof buf, "%d:%02d", h, t.tm_min);
-    text_layer_set_text(s_time, buf);
+    snprintf(b_time, sizeof b_time, "%d:%02d", h, t.tm_min);
+    text_layer_set_text(s_time, b_time);
 
-    snprintf(buf, sizeof buf, "%s, %s %d", DAYS[t.tm_wday], MONS[t.tm_mon], t.tm_mday);
-    text_layer_set_text(s_date, buf);
+    snprintf(b_date, sizeof b_date, "%s, %s %d", DAYS[t.tm_wday], MONS[t.tm_mon], t.tm_mday);
+    text_layer_set_text(s_date, b_date);
 
-    snprintf(buf, sizeof buf, "%d st", s_steps);
-    text_layer_set_text(s_l1, buf);
+    snprintf(b_l1, sizeof b_l1, "%d st", s_steps);
+    text_layer_set_text(s_l1, b_l1);
 
     int feet = (s_dist * 328) / 100;
-    if (feet < 5280) snprintf(buf, sizeof buf, "%d ft", feet);
-    else snprintf(buf, sizeof buf, "%d mi", feet / 5280);
-    text_layer_set_text(s_l2, buf);
+    if (feet < 5280) snprintf(b_l2, sizeof b_l2, "%d ft", feet);
+    else snprintf(b_l2, sizeof b_l2, "%d mi", feet / 5280);
+    text_layer_set_text(s_l2, b_l2);
 
-    snprintf(buf, sizeof buf, "%d cal", s_rest + s_act);
-    text_layer_set_text(s_l3, buf);
+    snprintf(b_l3, sizeof b_l3, "%d cal", s_rest + s_act);
+    text_layer_set_text(s_l3, b_l3);
 
-    snprintf(buf, sizeof buf, "%d%%", s_battery);
-    text_layer_set_text(s_batt, buf);
+    snprintf(b_batt, sizeof b_batt, "%d%%", s_battery);
+    text_layer_set_text(s_batt, b_batt);
 
     layer_mark_dirty(s_bar);
 }
