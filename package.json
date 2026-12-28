@@ -1,0 +1,27 @@
+{
+  "name": "vitality-c",
+  "author": "jlong",
+  "version": "1.0.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Vitality-C",
+    "uuid": "e0f5dabe-bd1c-43fa-a699-c9b03a6dc4d7",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "emery"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
+    "capabilities": ["health"],
+    "messageKeys": [
+      "dummy"
+    ],
+    "resources": {
+      "media": []
+    }
+  }
+}
