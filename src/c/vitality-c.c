@@ -34,6 +34,7 @@ typedef struct {
 } Settings;
 
 static Settings s_set;
+static void settings_sanitize(void);
 
 // Persistent-storage keys (persist_* is the native watch-side store).
 enum {
@@ -114,6 +115,7 @@ static void settings_load(void) {
     s_set.prog = persist_read_int(PKEY_PROG);
     s_set.prog_bg = persist_read_int(PKEY_PROG_BG);
     s_set.avg = persist_read_int(PKEY_AVG);
+    settings_sanitize();
 }
 
 static void settings_save(void) {
@@ -134,6 +136,39 @@ static void settings_save(void) {
     persist_write_int(PKEY_PROG, s_set.prog);
     persist_write_int(PKEY_PROG_BG, s_set.prog_bg);
     persist_write_int(PKEY_AVG, s_set.avg);
+}
+
+// Clay serialises select values as strings and the other components as
+// ints, so extract a number from either tuple shape (a cstring read as
+// int32 would yield the first four bytes of the text).
+static int32_t tuple_int(const Tuple *t) {
+    switch (t->type) {
+    case TUPLE_CSTRING: {
+        int32_t v = 0;
+        for (const char *s = t->value->cstring; *s >= '0' && *s <= '9'; s++) {
+            v = v * 10 + (*s - '0');
+        }
+        return v;
+    }
+    case TUPLE_UINT:
+        return t->length == 1 ? t->value->uint8
+             : t->length == 2 ? t->value->uint16 : t->value->uint32;
+    case TUPLE_INT:
+        return t->length == 1 ? t->value->int8
+             : t->length == 2 ? t->value->int16 : t->value->int32;
+    default:
+        return 0;
+    }
+}
+
+// Keep stored values inside the valid ranges so a corrupt or legacy
+// persist value can never blank a health line.
+static void settings_sanitize(void) {
+    if (s_set.language < 0 || s_set.language > 5) s_set.language = 0;
+    if (s_set.date_format != 0 && s_set.date_format != 1) s_set.date_format = 0;
+    if (s_set.top_info < 0 || s_set.top_info > 5) s_set.top_info = 0;
+    if (s_set.mid_info < 0 || s_set.mid_info > 5) s_set.mid_info = 1;
+    if (s_set.bot_info < 0 || s_set.bot_info > 5) s_set.bot_info = 2;
 }
 
 // --- Widgets ----------------------------------------------------------------
@@ -386,25 +421,26 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     // the keys are compared with if/else rather than a switch.
     Tuple *t = dict_read_first(iter);
     while (t != NULL) {
-        if (t->key == MESSAGE_KEY_KEY_LANGUAGE) s_set.language = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_DATE_FORMAT) s_set.date_format = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_LEADING_ZERO) s_set.leading_zero = t->value->int32 != 0;
-        else if (t->key == MESSAGE_KEY_KEY_BT_VIBRATE) s_set.bt_vibrate = t->value->int32 != 0;
-        else if (t->key == MESSAGE_KEY_KEY_TOP_INFO) s_set.top_info = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_MID_INFO) s_set.mid_info = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_BOT_INFO) s_set.bot_info = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_STEP_GOAL) s_set.step_goal = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_FG_COLOR) s_set.fg = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_BG_COLOR) s_set.bg = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_TIME_COLOR) s_set.time_color = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_DATE_COLOR) s_set.date_color = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_TEXT_COLOR) s_set.text_color = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_ICON_COLOR) s_set.icon_color = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_PROGRESS_COLOR) s_set.prog = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_PROGRESS_BG_COLOR) s_set.prog_bg = t->value->int32;
-        else if (t->key == MESSAGE_KEY_KEY_AVERAGE_COLOR) s_set.avg = t->value->int32;
+        if (t->key == MESSAGE_KEY_KEY_LANGUAGE) s_set.language = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_DATE_FORMAT) s_set.date_format = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_LEADING_ZERO) s_set.leading_zero = tuple_int(t) != 0;
+        else if (t->key == MESSAGE_KEY_KEY_BT_VIBRATE) s_set.bt_vibrate = tuple_int(t) != 0;
+        else if (t->key == MESSAGE_KEY_KEY_TOP_INFO) s_set.top_info = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_MID_INFO) s_set.mid_info = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_BOT_INFO) s_set.bot_info = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_STEP_GOAL) s_set.step_goal = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_FG_COLOR) s_set.fg = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_BG_COLOR) s_set.bg = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_TIME_COLOR) s_set.time_color = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_DATE_COLOR) s_set.date_color = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_TEXT_COLOR) s_set.text_color = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_ICON_COLOR) s_set.icon_color = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_PROGRESS_COLOR) s_set.prog = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_PROGRESS_BG_COLOR) s_set.prog_bg = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_AVERAGE_COLOR) s_set.avg = tuple_int(t);
         t = dict_read_next(iter);
     }
+    settings_sanitize();
     settings_save();
     apply_settings();
     update_all();
