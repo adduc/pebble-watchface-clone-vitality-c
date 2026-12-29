@@ -489,7 +489,7 @@ static void init(void) {
     // Same faces as the JS build, compiled into the app as font resources:
     // Roboto Condensed Bold for the time, Cuyabra Bold for date/health,
     // VecTerminus Medium for the battery number.
-    s_time = make_text(GRect(0, -6, 200, 80),
+    s_time = make_text(GRect(0, -9, 200, 80),
                        fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_ROBOTO_76)),
                        col(s_set.time_color));
     // Date drops to 20px so the longest weekday+month ("Wednesday, Dec 30",
