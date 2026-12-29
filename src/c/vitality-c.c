@@ -498,14 +498,14 @@ static void init(void) {
     // Health lines sit 3px higher than the first pass: measured margins
     // were 16px above / 9px below, vs the original's scaled 12/11 and the
     // JS build's 13/12.
-    s_l1 = make_text(GRect(0, 113, 200, 26),
-                     fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_21)),
+    s_l1 = make_text(GRect(0, 110, 200, 28),
+                     fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_24)),
                      col(s_set.text_color));
-    s_l2 = make_text(GRect(0, 143, 200, 26),
-                     fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_21)),
+    s_l2 = make_text(GRect(0, 140, 200, 28),
+                     fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_24)),
                      col(s_set.text_color));
-    s_l3 = make_text(GRect(0, 173, 200, 26),
-                     fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_21)),
+    s_l3 = make_text(GRect(0, 170, 200, 28),
+                     fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_24)),
                      col(s_set.text_color));
     s_vec14 = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_VEC_14));
     s_vec12 = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_VEC_12));
