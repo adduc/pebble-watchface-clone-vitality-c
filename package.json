@@ -63,9 +63,9 @@
         },
         {
           "type": "font",
-          "name": "FONT_CUYBRA_21",
+          "name": "FONT_CUYBRA_20",
           "file": "fonts/Cuyabra-Bold.ttf",
-          "pixelHeight": 21,
+          "pixelHeight": 20,
           "characterRegex": "[A-Za-z0-9 ,.]"
         },
         {

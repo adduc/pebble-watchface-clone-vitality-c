@@ -492,8 +492,10 @@ static void init(void) {
     s_time = make_text(GRect(0, -6, 200, 80),
                        fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_ROBOTO_76)),
                        col(s_set.time_color));
+    // Date drops to 20px so the longest weekday+month ("Wednesday, Dec 30",
+    // "Donnerstag, Dez 31") still fits the 200px line; health stays 24.
     s_date = make_text(GRect(0, 73, 200, 28),
-                       fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_24)),
+                       fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_20)),
                        col(s_set.date_color));
     // Health lines sit 3px higher than the first pass: measured margins
     // were 16px above / 9px below, vs the original's scaled 12/11 and the
