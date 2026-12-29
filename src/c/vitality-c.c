@@ -408,7 +408,10 @@ static void update_all(void) {
     fmt_line(s_set.bot_info, b_l3, sizeof b_l3);
     text_layer_set_text(s_l3, b_l3);
 
-    int blen = snprintf(b_batt, sizeof b_batt, "%d", s_battery);
+    // Full battery shows "F" (one glyph) instead of "100", whose 24px
+    // width at 14px would overhang the 22px gauge circle.
+    int blen = s_battery >= 100 ? snprintf(b_batt, sizeof b_batt, "F")
+                                : snprintf(b_batt, sizeof b_batt, "%d", s_battery);
     text_layer_set_font(s_batt, blen >= 3 ? s_vec12 : s_vec14);
     text_layer_set_text(s_batt, b_batt);
 
