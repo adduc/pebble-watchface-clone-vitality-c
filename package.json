@@ -74,6 +74,13 @@
           "file": "fonts/VecTerminus14-Medium.otf",
           "pixelHeight": 14,
           "characterRegex": "[0-9]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_VEC_12",
+          "file": "fonts/VecTerminus12-Medium.otf",
+          "pixelHeight": 12,
+          "characterRegex": "[0-9]"
         }
       ]
     }

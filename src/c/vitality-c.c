@@ -187,6 +187,9 @@ static void settings_sanitize(void) {
 static Window *s_window;
 static TextLayer *s_time, *s_date, *s_l1, *s_l2, *s_l3, *s_batt;
 static Layer *s_chrome, *s_bar;
+// Two battery-number sizes: 14px fits 2 digits, but "100" (24px) would
+// overhang the 22px inner circle, so 3 digits drop to 12px (20.6px).
+static GFont s_vec14, s_vec12;
 
 static int s_steps = 0, s_avg = 0, s_dist = 0, s_rest = 0, s_act = 0;
 static int s_sleep = 0, s_sleep_r = 0, s_active = 0;
@@ -405,7 +408,8 @@ static void update_all(void) {
     fmt_line(s_set.bot_info, b_l3, sizeof b_l3);
     text_layer_set_text(s_l3, b_l3);
 
-    snprintf(b_batt, sizeof b_batt, "%d", s_battery);
+    int blen = snprintf(b_batt, sizeof b_batt, "%d", s_battery);
+    text_layer_set_font(s_batt, blen >= 3 ? s_vec12 : s_vec14);
     text_layer_set_text(s_batt, b_batt);
 
     layer_mark_dirty(s_chrome);
@@ -503,9 +507,9 @@ static void init(void) {
     s_l3 = make_text(GRect(0, 173, 200, 26),
                      fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_21)),
                      col(s_set.text_color));
-    s_batt = make_text(GRect(160, 168, 32, 16),
-                       fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_VEC_14)),
-                       col(s_set.icon_color));
+    s_vec14 = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_VEC_14));
+    s_vec12 = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_VEC_12));
+    s_batt = make_text(GRect(160, 168, 32, 16), s_vec14, col(s_set.icon_color));
 
     layer_add_child(root, text_layer_get_layer(s_time));
     layer_add_child(root, text_layer_get_layer(s_date));
