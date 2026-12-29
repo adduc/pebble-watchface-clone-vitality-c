@@ -187,9 +187,7 @@ static void settings_sanitize(void) {
 static Window *s_window;
 static TextLayer *s_time, *s_date, *s_l1, *s_l2, *s_l3, *s_batt;
 static Layer *s_chrome, *s_bar;
-// Two battery-number sizes: 14px fits 2 digits, but "100" (24px) would
-// overhang the 22px inner circle, so 3 digits drop to 12px (20.6px).
-static GFont s_vec14, s_vec12;
+static GFont s_vec14;
 
 static int s_steps = 0, s_avg = 0, s_dist = 0, s_rest = 0, s_act = 0;
 static int s_sleep = 0, s_sleep_r = 0, s_active = 0;
@@ -410,9 +408,8 @@ static void update_all(void) {
 
     // Full battery shows "F" (one glyph) instead of "100", whose 24px
     // width at 14px would overhang the 22px gauge circle.
-    int blen = s_battery >= 100 ? snprintf(b_batt, sizeof b_batt, "F")
-                                : snprintf(b_batt, sizeof b_batt, "%d", s_battery);
-    text_layer_set_font(s_batt, blen >= 3 ? s_vec12 : s_vec14);
+    if (s_battery >= 100) snprintf(b_batt, sizeof b_batt, "F");
+    else snprintf(b_batt, sizeof b_batt, "%d", s_battery);
     text_layer_set_text(s_batt, b_batt);
 
     layer_mark_dirty(s_chrome);
@@ -511,7 +508,6 @@ static void init(void) {
                      fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_CUYBRA_24)),
                      col(s_set.text_color));
     s_vec14 = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_VEC_14));
-    s_vec12 = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_VEC_12));
     s_batt = make_text(GRect(160, 168, 32, 16), s_vec14, col(s_set.icon_color));
 
     layer_add_child(root, text_layer_get_layer(s_time));
