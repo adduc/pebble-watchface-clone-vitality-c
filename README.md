@@ -2,7 +2,7 @@
 
 ![Vitality watchface on Emery](screenshot.png)
 
-A pure-native-C port of the **Vitality** watchface for **Pebble Time 2**
+A pure-native-C replica of the **Vitality** watchface for **Pebble Time 2**
 (Emery, 200×228). It is the compute counterpart to the Alloy/JS build in
 `../pebble-watchface-clone-vitality-js`: same layout, fonts and once-per-minute
 redraw, but the watch logic is native ARM C instead of Moddable JS. Fonts
@@ -52,5 +52,5 @@ Delgado Giraldo, SIL OFL 1.1.
 
 ## AI assistance
 
-This port was generated with the assistance of the **Pi Coding Agent**
+This replica was generated with the assistance of the **Pi Coding Agent**
 (model `qwen4-35b-a3b`, served via Radiance).
