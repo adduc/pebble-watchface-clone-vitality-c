@@ -31,7 +31,7 @@ typedef struct {
                                        // 3 Sleep, 4 Deep Sleep, 5 Active Time
     int step_goal;    // 0 = use the daily step average as the target
     uint32_t fg, bg, time_color, date_color, text_color, icon_color,
-             prog, prog_bg, avg;       // 0xRRGGBB
+             gauge, prog, prog_bg, avg; // 0xRRGGBB
 } Settings;
 
 static Settings s_set;
@@ -47,7 +47,7 @@ enum {
     PKEY_TOP_INFO, PKEY_MID_INFO, PKEY_BOT_INFO, PKEY_STEP_GOAL,
     PKEY_FG, PKEY_BG, PKEY_TIME_COLOR, PKEY_DATE_COLOR, PKEY_TEXT_COLOR,
     PKEY_ICON_COLOR, PKEY_PROG, PKEY_PROG_BG, PKEY_AVG,
-    PKEY_HOUR12  // appended last (added after the first persisted release)
+    PKEY_HOUR12, PKEY_GAUGE  // appended last (persist keys are positional)
 };
 
 // Localised day / month names, same tables as the JS build (from the
@@ -97,6 +97,7 @@ static void settings_defaults(void) {
     s_set.date_color = 0x00AAFF;
     s_set.text_color = 0xFFFFFF;
     s_set.icon_color = 0xFFFFFF;
+    s_set.gauge = 0x7FAAD4;  // old icon+bg 50/50 blend, now a direct slot
     s_set.prog = 0x0055AA;
     s_set.prog_bg = 0x00AAFF;
     s_set.avg = 0xFFFFFF;
@@ -122,6 +123,7 @@ static void settings_load(void) {
     s_set.date_color = persist_read_int(PKEY_DATE_COLOR);
     s_set.text_color = persist_read_int(PKEY_TEXT_COLOR);
     s_set.icon_color = persist_read_int(PKEY_ICON_COLOR);
+    if (persist_exists(PKEY_GAUGE)) s_set.gauge = persist_read_int(PKEY_GAUGE);
     s_set.prog = persist_read_int(PKEY_PROG);
     s_set.prog_bg = persist_read_int(PKEY_PROG_BG);
     s_set.avg = persist_read_int(PKEY_AVG);
@@ -144,6 +146,7 @@ static void settings_save(void) {
     persist_write_int(PKEY_DATE_COLOR, s_set.date_color);
     persist_write_int(PKEY_TEXT_COLOR, s_set.text_color);
     persist_write_int(PKEY_ICON_COLOR, s_set.icon_color);
+    persist_write_int(PKEY_GAUGE, s_set.gauge);
     persist_write_int(PKEY_PROG, s_set.prog);
     persist_write_int(PKEY_PROG_BG, s_set.prog_bg);
     persist_write_int(PKEY_AVG, s_set.avg);
@@ -198,14 +201,6 @@ static uint32_t c_draws = 0, c_queries = 0;
 
 static GColor col(uint32_t rgb) { return GColorFromHEX(rgb); }
 
-// 50% blend of icon and body, as the JS gauge track tint.
-static GColor track_color(void) {
-    uint32_t i = s_set.icon_color, b = s_set.bg;
-    return GColorFromRGB((((i >> 16) & 0xff) + ((b >> 16) & 0xff)) >> 1,
-                         (((i >> 8) & 0xff) + ((b >> 8) & 0xff)) >> 1,
-                         (((i & 0xff) + (b & 0xff)) >> 1));
-}
-
 // Push the palette onto the text layers and window background.
 static void apply_settings(void) {
     text_layer_set_text_color(s_time, col(s_set.time_color));
@@ -246,7 +241,7 @@ static void draw_bt(GContext *ctx, int cx, int cy) {
 // Circular battery gauge: faint full-circle track, icon-coloured arc for the
 // percentage (ring sector via fill_radial), percentage number on top.
 static void draw_batt(GContext *ctx, int cx, int cy) {
-    graphics_context_set_fill_color(ctx, track_color());
+    graphics_context_set_fill_color(ctx, col(s_set.gauge));
     graphics_fill_circle(ctx, GPoint(cx, cy), 13);
     graphics_context_set_fill_color(ctx, col(s_set.bg));
     graphics_fill_circle(ctx, GPoint(cx, cy), 11);
@@ -453,6 +448,7 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
         else if (t->key == MESSAGE_KEY_KEY_DATE_COLOR) s_set.date_color = tuple_int(t);
         else if (t->key == MESSAGE_KEY_KEY_TEXT_COLOR) s_set.text_color = tuple_int(t);
         else if (t->key == MESSAGE_KEY_KEY_ICON_COLOR) s_set.icon_color = tuple_int(t);
+        else if (t->key == MESSAGE_KEY_KEY_GAUGE_COLOR) s_set.gauge = tuple_int(t);
         else if (t->key == MESSAGE_KEY_KEY_PROGRESS_COLOR) s_set.prog = tuple_int(t);
         else if (t->key == MESSAGE_KEY_KEY_PROGRESS_BG_COLOR) s_set.prog_bg = tuple_int(t);
         else if (t->key == MESSAGE_KEY_KEY_AVERAGE_COLOR) s_set.avg = tuple_int(t);

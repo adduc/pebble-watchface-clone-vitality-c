@@ -63,9 +63,12 @@ settings page.
 
 Configurable options (defaults in parentheses):
 
-- Nine 0xRRGGBB colors: foreground (000000), background (0055AA), time
-  (FFFFFF), date (00AAFF), text (FFFFFF), icons (FFFFFF), progress
-  (0055AA), progress background (00AAFF), average marker (FFFFFF).
+- Ten 0xRRGGBB colors, one picker per drawn element: header background
+  (000000), body background (0055AA), time (FFFFFF), date (00AAFF), health
+  text (FFFFFF), icons & battery (FFFFFF), battery gauge track (7FAAD4),
+  progress fill (0055AA), progress track (00AAFF), average marker (FFFFFF).
+  The gauge track used to be a 50/50 icon+background blend; it is now its
+  own slot so every color on screen maps 1:1 to a setting.
 - Language for the date's day/month names (English), date format
   ("DayName, Month Day"), leading-zero hour (off), 12-hour time (off),
   vibration on Bluetooth disconnect (off).
