@@ -1,5 +1,7 @@
 # vitality-c
 
+![Vitality watchface on Emery](screenshot.png)
+
 A pure-native-C port of the **Vitality** watchface for **Pebble Time 2**
 (Emery, 200×228). It is the compute counterpart to the Alloy/JS build in
 `../pebble-watchface-clone-vitality-js`: same layout, fonts and once-per-minute
