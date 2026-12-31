@@ -29,8 +29,9 @@ Same surface as the JS build, delivered through a bundled Clay settings page
 - Ten 0xRRGGBB colors, one picker per drawn element (header, body, time, date,
   health text, icons & battery, battery gauge track, progress fill, progress
   track, average marker).
-- Language, date format, leading-zero hour, 12-hour time, BT-disconnect
-  vibration.
+- Language, date format, leading-zero hour, BT-disconnect vibration.
+  The 12/24-hour display follows the watch's own clock preference
+  (`clock_is_24h_style()`), so there is no 12-hour setting.
 - Three configurable health lines (Steps / Distance / Calories / Sleep / Deep
   Sleep / Active Time).
 - Daily step goal for the progress bar (0 = use the daily average).

@@ -14,8 +14,10 @@
 // bundled Clay config page (src/pkjs) and sends the saved values as an
 // AppMessage; the watch receives them through app_message and keeps them in
 // persistent storage (the native counterpart of the JS build's localStorage).
-// Known limitation: the native SDK exposes no 12/24-hour clock preference,
-// so the time is always shown in 24-hour form here.
+// The 12/24-hour display is not a watchface setting: update_all() polls
+// clock_is_24h_style() on every redraw, so it follows the user's watch
+// preference (as the JS build follows watch.hour12) within a minute of a
+// change -- the SDK offers no subscription for it.
 
 #define HEADER_H   105   // black header block
 
@@ -25,7 +27,6 @@ typedef struct {
     int language;     // 0 EN, 1 ES, 2 DE, 3 NL, 4 FR, 5 IT
     int date_format;  // 0 "DayName, Month Day", 1 "DayName, Day Month"
     bool leading_zero;
-    bool hour12;       // 12-hour clock (wrapped 1-12, as the JS build does)
     bool bt_vibrate;
     int top_info, mid_info, bot_info;  // 0 Steps, 1 Distance, 2 Calories,
                                        // 3 Sleep, 4 Deep Sleep, 5 Active Time
@@ -47,7 +48,9 @@ enum {
     PKEY_TOP_INFO, PKEY_MID_INFO, PKEY_BOT_INFO, PKEY_STEP_GOAL,
     PKEY_FG, PKEY_BG, PKEY_TIME_COLOR, PKEY_DATE_COLOR, PKEY_TEXT_COLOR,
     PKEY_ICON_COLOR, PKEY_PROG, PKEY_PROG_BG, PKEY_AVG,
-    PKEY_HOUR12, PKEY_GAUGE  // appended last (persist keys are positional)
+    // PKEY_HOUR12 is unused: 12/24-hour now follows clock_is_24h_style().
+    // Keep the slot so PKEY_GAUGE (appended last) does not shift position.
+    PKEY_HOUR12, PKEY_GAUGE
 };
 
 // Localised day / month names, same tables as the JS build (from the
@@ -85,7 +88,6 @@ static void settings_defaults(void) {
     s_set.language = 0;
     s_set.date_format = 0;
     s_set.leading_zero = false;
-    s_set.hour12 = false;
     s_set.bt_vibrate = false;
     s_set.top_info = 0;
     s_set.mid_info = 1;
@@ -109,9 +111,6 @@ static void settings_load(void) {
     s_set.language = persist_read_int(PKEY_LANGUAGE);
     s_set.date_format = persist_read_int(PKEY_DATE_FORMAT);
     s_set.leading_zero = persist_read_int(PKEY_LEADING_ZERO) != 0;
-    // Only overwrite the default when the key exists: an older build never
-    // wrote it, and a missing read returns -1 (which would mean "on").
-    if (persist_exists(PKEY_HOUR12)) s_set.hour12 = persist_read_int(PKEY_HOUR12) != 0;
     s_set.bt_vibrate = persist_read_int(PKEY_BT_VIBRATE) != 0;
     s_set.top_info = persist_read_int(PKEY_TOP_INFO);
     s_set.mid_info = persist_read_int(PKEY_MID_INFO);
@@ -134,7 +133,6 @@ static void settings_save(void) {
     persist_write_int(PKEY_LANGUAGE, s_set.language);
     persist_write_int(PKEY_DATE_FORMAT, s_set.date_format);
     persist_write_int(PKEY_LEADING_ZERO, s_set.leading_zero ? 1 : 0);
-    persist_write_int(PKEY_HOUR12, s_set.hour12 ? 1 : 0);
     persist_write_int(PKEY_BT_VIBRATE, s_set.bt_vibrate ? 1 : 0);
     persist_write_int(PKEY_TOP_INFO, s_set.top_info);
     persist_write_int(PKEY_MID_INFO, s_set.mid_info);
@@ -378,7 +376,9 @@ static void update_all(void) {
     static char b_time[16], b_date[40], b_l1[16], b_l2[16], b_l3[16], b_batt[8];
 
     int hour = t.tm_hour;
-    if (s_set.hour12) hour = (hour % 12) ? (hour % 12) : 12;
+    // Follow the user's watch 12/24-hour preference, wrapped 1-12 (no
+    // AM/PM, as before); clock_is_24h_style() is polled, not subscribed.
+    if (!clock_is_24h_style()) hour = (hour % 12) ? (hour % 12) : 12;
     if (s_set.leading_zero)
         snprintf(b_time, sizeof b_time, "%02d:%02d", hour, t.tm_min);
     else
@@ -436,7 +436,6 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
         if (t->key == MESSAGE_KEY_KEY_LANGUAGE) s_set.language = tuple_int(t);
         else if (t->key == MESSAGE_KEY_KEY_DATE_FORMAT) s_set.date_format = tuple_int(t);
         else if (t->key == MESSAGE_KEY_KEY_LEADING_ZERO) s_set.leading_zero = tuple_int(t) != 0;
-        else if (t->key == MESSAGE_KEY_KEY_HOUR12) s_set.hour12 = tuple_int(t) != 0;
         else if (t->key == MESSAGE_KEY_KEY_BT_VIBRATE) s_set.bt_vibrate = tuple_int(t) != 0;
         else if (t->key == MESSAGE_KEY_KEY_TOP_INFO) s_set.top_info = tuple_int(t);
         else if (t->key == MESSAGE_KEY_KEY_MID_INFO) s_set.mid_info = tuple_int(t);
